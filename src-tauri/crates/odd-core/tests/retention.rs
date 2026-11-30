@@ -8,12 +8,12 @@ use odd_core::{
 use time::Duration;
 
 #[test]
-fn the_book_is_kept_four_hours_and_the_collectors_met_twelve() {
+fn the_book_and_the_collectors_met_are_kept_four_hours() {
     assert_eq!(PERCEPTEURS_RETENTION, Duration::hours(4));
-    assert_eq!(PERCEPTEURS_MET_RETENTION, Duration::hours(12));
+    assert_eq!(PERCEPTEURS_MET_RETENTION, Duration::hours(4));
     assert_eq!(retention_of_slot_kind("percepteurs"), Duration::hours(4));
-    assert_eq!(retention_of_slot_kind("percepteur_seen"), Duration::hours(12));
-    assert_eq!(retention_of_slot_kind("percepteur_sheet"), Duration::hours(12));
+    assert_eq!(retention_of_slot_kind("percepteur_seen"), Duration::hours(4));
+    assert_eq!(retention_of_slot_kind("percepteur_sheet"), Duration::hours(4));
 }
 
 #[test]

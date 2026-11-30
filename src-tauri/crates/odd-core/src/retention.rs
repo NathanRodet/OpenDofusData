@@ -9,7 +9,7 @@ pub const DEFAULT_RETENTION: Duration = Duration::days(30);
 /// How long the tax collectors window (the Book) is kept.
 pub const PERCEPTEURS_RETENTION: Duration = Duration::hours(4);
 /// How long the tax collectors met on a map, and their dialogs, are kept.
-pub const PERCEPTEURS_MET_RETENTION: Duration = Duration::hours(12);
+pub const PERCEPTEURS_MET_RETENTION: Duration = Duration::hours(4);
 
 /// The kinds of slots (as stored) that are kept less than the default, with how long.
 pub const SHORT_RETENTIONS: [(&str, Duration); 3] = [
