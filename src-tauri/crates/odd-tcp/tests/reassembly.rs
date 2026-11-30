@@ -214,7 +214,8 @@ proptest! {
     #[test]
     fn any_order_and_any_duplicates_rebuild_the_stream(
         stream in proptest::collection::vec(any::<u8>(), 1..2000),
-        chunk_sizes in proptest::collection::vec(1_usize..200, 1..40),
+        // At least 8 bytes per segment: more than MAX_PENDING_SEGMENTS (512) segments waiting is the declared-loss case, tested apart.
+        chunk_sizes in proptest::collection::vec(8_usize..200, 1..40),
         start in any::<u32>(),
         shuffle_seed in any::<u64>(),
     ) {
