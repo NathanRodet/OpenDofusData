@@ -36,3 +36,4 @@ data/
 # Private documentation (not published)
 /docs
 /CLAUDE.md
+/.vscode

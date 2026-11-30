@@ -70,3 +70,19 @@ pub struct Event {
     #[serde(flatten)]
     pub payload: Payload,
 }
+
+impl Event {
+    /// The event as it is kept: a breaking is reduced to its item and its coefficient (the site shows the history of the
+    /// percentages, so the rolls of the item, the runes and the focus are never kept); every other kind is unchanged.
+    #[must_use]
+    pub fn slimmed(&self) -> Self {
+        let payload = match &self.payload {
+            Payload::Brisage(breaking) => Payload::Brisage(breaking.coefficient_only()),
+            other => other.clone(),
+        };
+        Self {
+            payload,
+            ..self.clone()
+        }
+    }
+}

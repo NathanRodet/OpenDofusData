@@ -46,3 +46,22 @@ pub struct Brisage {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runes: Vec<Rune>,
 }
+
+impl Brisage {
+    /// The same breaking reduced to what the history of percentages needs: the item (with its stack size) and the coefficient.
+    #[must_use]
+    pub fn coefficient_only(&self) -> Self {
+        Self {
+            item: BrisageItem {
+                id: self.item.id,
+                quantity: self.item.quantity,
+                effects: Vec::new(),
+                unmapped: Vec::new(),
+            },
+            focus_effect_id: None,
+            coefficient: self.coefficient,
+            coefficient_alt: None,
+            runes: Vec::new(),
+        }
+    }
+}

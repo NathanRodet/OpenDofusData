@@ -69,8 +69,8 @@ pub struct EventResult {
 }
 
 #[derive(Serialize)]
-struct Batch<'a> {
-    events: &'a [Event],
+struct Batch {
+    events: Vec<Event>,
 }
 
 #[derive(Deserialize)]
@@ -124,8 +124,10 @@ impl SyncClient {
             .map_err(|error| SyncError::Unavailable(error.to_string()))
     }
 
-    /// Sends a batch of objects and returns the server's answer for each.
+    /// Sends a batch of objects and returns the server's answer for each. A breaking leaves as its coefficient only: the rolls,
+    /// the runes and the focus are never sent (the site shows the history of the percentages).
     pub async fn send(&self, events: &[Event]) -> Result<Vec<EventResult>, SyncError> {
+        let events = events.iter().map(Event::slimmed).collect();
         let request = self
             .http
             .post(format!("{}/v1/events", self.base))

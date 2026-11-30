@@ -7,7 +7,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use odd_core::{Event, HdvLots, Offer, Payload, SCHEMA_VERSION};
+use odd_core::{Brisage, BrisageItem, Effect, Event, HdvLots, Offer, Payload, Rune, SCHEMA_VERSION};
 use odd_sync::{EventResult, ServerStatus, SyncClient, SyncError};
 use serde_json::{Value, json};
 
@@ -191,4 +191,39 @@ fn an_address_that_is_not_http_is_refused() {
             "{url}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_breaking_is_sent_as_its_coefficient_only() {
+    let seen = Seen::default();
+    let url = serve(recording_collector(seen.clone())).await;
+    let breaking = Brisage {
+        item: BrisageItem {
+            id: 6718,
+            quantity: 1,
+            effects: vec![Effect::value(125, 15)],
+            unmapped: vec![],
+        },
+        focus_effect_id: Some(182),
+        coefficient: 1.5,
+        coefficient_alt: Some(0.5),
+        runes: vec![Rune {
+            item_id: 7442,
+            quantity: 2,
+        }],
+    };
+    let mut sent = event("b");
+    sent.payload = Payload::Brisage(breaking);
+    SyncClient::new(&url, KEY).unwrap().send(&[sent]).await.unwrap();
+    let body = seen.lock().unwrap()[0].1.clone();
+    let data = &body["events"][0]["data"];
+    assert_eq!(data["coefficient"], json!(1.5));
+    assert_eq!(data["item"]["id"], json!(6718));
+    for gone in ["runes", "focus_effect_id", "coefficient_alt"] {
+        assert!(data.get(gone).is_none(), "{gone} is not sent");
+    }
+    assert!(
+        data["item"].get("effects").is_none(),
+        "the rolls of the item are not sent"
+    );
 }
