@@ -262,14 +262,17 @@ async fn the_dev_mode_capture_writes_every_message_of_the_session_into_a_file() 
     agent.stop().await;
     let file = std::fs::read_dir(&directory).unwrap().flatten().next().unwrap().path();
     let text = std::fs::read_to_string(file).unwrap();
-    let types: Vec<String> = text
-        .lines()
-        .map(|line| {
-            serde_json::from_str::<Value>(line).unwrap()["type"]
-                .as_str()
-                .unwrap()
-                .to_owned()
-        })
+    let lines_json: Vec<Value> = text.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    assert!(
+        lines_json
+            .iter()
+            .any(|line| line["kind"] == "stream" && line["client"].is_string()),
+        "the raw bytes of the connection are written with its addresses"
+    );
+    let types: Vec<String> = lines_json
+        .iter()
+        .filter(|line| line["kind"] != "stream")
+        .map(|line| line["type"].as_str().unwrap().to_owned())
         .collect();
     assert!(
         types.contains(&"kcy".to_owned()) && types.contains(&"jzs".to_owned()),

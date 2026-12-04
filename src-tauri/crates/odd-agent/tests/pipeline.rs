@@ -120,3 +120,34 @@ fn nothing_is_kept_when_recording_is_off() {
     run(&mut pipeline, &segments(&records, 1460, 50_000));
     assert!(pipeline.take_observed().is_empty());
 }
+
+#[test]
+fn recording_also_hands_over_the_raw_bytes_with_the_addresses_of_each_connection() {
+    let records = records("hdv-ressource");
+    let mut pipeline = Pipeline::new(GAME_PORT);
+    pipeline.set_recording(true);
+    let (mut raw, mut seen) = (Vec::new(), Vec::new());
+    for segment in segments(&records, 1460, 50_000) {
+        pipeline.handle_frame(&segment.frame(), NOW);
+        raw.extend(pipeline.take_raw());
+        seen.extend(pipeline.take_observed());
+    }
+    assert!(!raw.is_empty());
+    assert!(
+        raw.iter().all(|chunk| chunk.endpoints.is_some()),
+        "the raw bytes know their connection"
+    );
+    assert!(
+        seen.iter().all(|each| each.endpoints.is_some()),
+        "the messages know their connection"
+    );
+    assert!(pipeline.take_raw().is_empty(), "the bytes are handed over once");
+}
+
+#[test]
+fn no_raw_bytes_are_kept_when_recording_is_off() {
+    let records = records("hdv-ressource");
+    let mut pipeline = Pipeline::new(GAME_PORT);
+    run(&mut pipeline, &segments(&records, 1460, 50_000));
+    assert!(pipeline.take_raw().is_empty());
+}

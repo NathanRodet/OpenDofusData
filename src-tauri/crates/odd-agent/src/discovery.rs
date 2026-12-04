@@ -1,9 +1,9 @@
 //! Dev mode capture: the structure of every game message, written as JSON lines for a developer to study.
 //!
-//! The recorder keeps, for every message, the field numbers, the integers and the lengths, and for opaque fields their
-//! first bytes (hex) and packed numbers. Those bytes can be text (a name, a chat line): the dev mode is for the
-//! developer, off by default, and the files stay on the developer's PC (nothing here is sent): read them before
-//! sharing one.
+//! The recorder keeps, for every message, the field numbers, the integers and the lengths, and for opaque fields all
+//! their bytes (hex), their packed numbers and their text. Nothing is left out: names, chat lines and addresses are
+//! written as they came. The dev mode is for the developer, off by default, and the files stay on the developer's PC
+//! (nothing here is sent): read them before sharing one.
 
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 use odd_decode::Direction;
 use odd_wire::{Envelope, Message, Value, unpack_varints};
+
+use crate::dump::{Endpoints, add_endpoints, direction_label, hex, text_of};
 use serde_json::{Map, Value as Json, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -18,16 +20,12 @@ use time::format_description::well_known::Rfc3339;
 /// How deep nested messages are described.
 const MAX_DEPTH: usize = 6;
 /// Largest capture file; past it nothing more is written.
-pub const MAX_CAPTURE_BYTES: u64 = 100 * 1024 * 1024;
+pub const MAX_CAPTURE_BYTES: u64 = 1024 * 1024 * 1024;
 const WIRE_VARINT: u8 = 0;
 const WIRE_FIXED64: u8 = 1;
 const WIRE_BYTES: u8 = 2;
 const WIRE_FIXED32: u8 = 5;
 const NAME_TIME_LENGTH: usize = 19;
-/// Bytes shown in the hex preview of a detailed opaque field.
-const MAX_HEX_BYTES: usize = 64;
-/// Numbers shown from a packed list of a detailed opaque field.
-const MAX_PACKED_VALUES: usize = 32;
 
 /// One game message seen on the connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +36,8 @@ pub struct Observation {
     pub envelope: Envelope,
     /// When it was seen.
     pub at: OffsetDateTime,
+    /// The client and the server addresses of its connection, when known.
+    pub endpoints: Option<Endpoints>,
 }
 
 fn leaf(number: u32, wire_type: u8) -> Map<String, Json> {
@@ -94,38 +94,37 @@ fn describe_fields(message: &Message<'_>, depth: usize, detailed: bool) -> Vec<J
         .collect()
 }
 
-/// The hex of the first bytes of an opaque field, and its numbers when it is exactly a list of packed varints.
-/// It can hold text, which is why the dev mode is opt-in.
+/// The hex of an opaque field, its text when it is readable, and its numbers when it is exactly a list of packed varints.
 fn preview(bytes: &[u8], node: &mut Map<String, Json>) -> Option<Json> {
-    let hex: String = bytes
-        .iter()
-        .take(MAX_HEX_BYTES)
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    node.insert("hex".to_owned(), json!(hex));
+    node.insert("hex".to_owned(), json!(hex(bytes)));
+    if let Some(text) = text_of(bytes) {
+        node.insert("text".to_owned(), json!(text));
+    }
     let numbers = unpack_varints(bytes).ok().filter(|numbers| !numbers.is_empty())?;
-    let shown: Vec<u64> = numbers.into_iter().take(MAX_PACKED_VALUES).collect();
-    node.insert("packed".to_owned(), json!(shown))
+    node.insert("packed".to_owned(), json!(numbers))
 }
 
-/// The JSON line of one message: time, direction, type, size and the structure of its fields.
-/// With `detailed`, opaque fields also give their first bytes and their packed numbers.
+/// The JSON line of one message: time, direction, addresses, type, size and the structure of its fields.
+/// With `detailed`, the whole payload is also given in hex, and opaque fields give their bytes, their text and their numbers.
 pub fn describe_message(observation: &Observation, detailed: bool) -> Result<String, serde_json::Error> {
     let envelope = &observation.envelope;
     let fields = Message::parse(&envelope.payload)
         .map(|message| describe_fields(&message, 0, detailed))
         .unwrap_or_default();
-    let direction = match observation.direction {
-        Direction::ToServer => "client_to_server",
-        Direction::ToClient => "server_to_client",
-    };
-    serde_json::to_string(&json!({
-        "time": observation.at.format(&Rfc3339).unwrap_or_default(),
-        "direction": direction,
-        "type": envelope.type_name,
-        "size": envelope.payload.len(),
-        "fields": fields,
-    }))
+    let mut node = Map::new();
+    node.insert(
+        "time".to_owned(),
+        json!(observation.at.format(&Rfc3339).unwrap_or_default()),
+    );
+    node.insert("direction".to_owned(), json!(direction_label(observation.direction)));
+    add_endpoints(&mut node, observation.endpoints);
+    node.insert("type".to_owned(), json!(envelope.type_name));
+    node.insert("size".to_owned(), json!(envelope.payload.len()));
+    if detailed {
+        node.insert("hex".to_owned(), json!(hex(&envelope.payload)));
+    }
+    node.insert("fields".to_owned(), Json::Array(fields));
+    serde_json::to_string(&Json::Object(node))
 }
 
 /// What happened to a recorded message.
@@ -167,10 +166,15 @@ impl Recorder {
 
     /// Appends the message, unless the file is full.
     pub fn record(&mut self, observation: &Observation) -> io::Result<Recorded> {
+        let line = describe_message(observation, true).map_err(io::Error::other)?;
+        self.write_line(&line)
+    }
+
+    /// Appends one line, unless the file is full.
+    pub(crate) fn write_line(&mut self, line: &str) -> io::Result<Recorded> {
         if self.written >= MAX_CAPTURE_BYTES {
             return Ok(Recorded::Full);
         }
-        let line = describe_message(observation, true).map_err(io::Error::other)?;
         writeln!(self.file, "{line}")?;
         self.file.flush()?;
         self.written += u64::try_from(line.len()).unwrap_or(u64::MAX).saturating_add(1);

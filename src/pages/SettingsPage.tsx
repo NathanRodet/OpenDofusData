@@ -196,7 +196,7 @@ export function SettingsPage({ saved, status, scrollRef, onSaved, onRefreshStatu
             <div>
               <b>{draft.devCapture ? "Capture activée" : "Capture désactivée"}</b>
               <p className="help flush">
-                Écrit chaque message du jeu dans un fichier de ce PC, avec les octets de ses champs: les textes (noms, chat) y sont lisibles, relis le fichier avant de le partager.
+                Écrit chaque octet reçu et chaque message du jeu dans un fichier de ce PC, avec les adresses de la connexion, les octets complets de chaque champ et leurs textes (noms, chat): tout y est lisible, relis le fichier avant de le partager.
                 Un nouveau fichier commence à chaque enregistrement des réglages. Rien n'est envoyé.
               </p>
             </div>

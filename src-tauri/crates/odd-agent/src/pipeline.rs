@@ -8,6 +8,13 @@ use odd_wire::EnvelopeExtractor;
 use time::OffsetDateTime;
 
 use crate::discovery::Observation;
+use crate::dump::{Endpoints, RawChunk};
+
+/// Where the messages of a connection are kept for the dev capture, and which connection it is.
+struct Recording<'a> {
+    into: &'a mut Vec<Observation>,
+    endpoints: Option<Endpoints>,
+}
 
 /// What is remembered about one connection: the messages being cut out of each direction, and the decoder.
 #[derive(Debug, Default)]
@@ -32,7 +39,7 @@ impl Session {
         bytes: &[u8],
         now: OffsetDateTime,
         out: &mut Decoded,
-        mut seen: Option<&mut Vec<Observation>>,
+        mut seen: Option<Recording<'_>>,
     ) {
         let direction = if from == Side::Client {
             Direction::ToServer
@@ -40,11 +47,12 @@ impl Session {
             Direction::ToClient
         };
         for envelope in self.extractor(from).feed(bytes) {
-            if let Some(seen) = seen.as_deref_mut() {
-                seen.push(Observation {
+            if let Some(seen) = seen.as_mut() {
+                seen.into.push(Observation {
                     direction,
                     envelope: envelope.clone(),
                     at: now,
+                    endpoints: seen.endpoints,
                 });
             }
             let decoded = self.decoder.handle(direction, &envelope, now);
@@ -62,6 +70,7 @@ pub struct Pipeline {
     sessions: HashMap<FlowId, Session>,
     recording: bool,
     observed: Vec<Observation>,
+    raw: Vec<RawChunk>,
 }
 
 impl Pipeline {
@@ -73,6 +82,7 @@ impl Pipeline {
             sessions: HashMap::new(),
             recording: false,
             observed: Vec::new(),
+            raw: Vec::new(),
         }
     }
 
@@ -84,6 +94,12 @@ impl Pipeline {
     /// The messages seen since the last call, in the order they came. Empty unless recording is on.
     pub fn take_observed(&mut self) -> Vec<Observation> {
         std::mem::take(&mut self.observed)
+    }
+
+    /// The bytes of every connection seen since the last call, as they came out of the TCP reassembly (before they are
+    /// cut into messages). Empty unless recording is on.
+    pub fn take_raw(&mut self) -> Vec<RawChunk> {
+        std::mem::take(&mut self.raw)
     }
 
     /// Takes one captured frame and returns the objects it completed. Frames that are not the game are ignored.
@@ -101,7 +117,14 @@ impl Pipeline {
     fn apply(&mut self, event: StreamEvent, now: OffsetDateTime, out: &mut Decoded) {
         match event {
             StreamEvent::Data { flow, from, bytes } => {
-                let seen = self.recording.then_some(&mut self.observed);
+                let endpoints = self.recording.then(|| self.reassembler.endpoints(flow)).flatten();
+                if self.recording {
+                    self.keep_raw(from, &bytes, endpoints, now);
+                }
+                let seen = self.recording.then_some(Recording {
+                    into: &mut self.observed,
+                    endpoints,
+                });
                 self.sessions
                     .entry(flow)
                     .or_default()
@@ -112,5 +135,19 @@ impl Pipeline {
                 self.sessions.remove(&flow);
             }
         }
+    }
+
+    fn keep_raw(&mut self, from: Side, bytes: &[u8], endpoints: Option<Endpoints>, at: OffsetDateTime) {
+        let direction = if from == Side::Client {
+            Direction::ToServer
+        } else {
+            Direction::ToClient
+        };
+        self.raw.push(RawChunk {
+            direction,
+            bytes: bytes.to_vec(),
+            endpoints,
+            at,
+        });
     }
 }

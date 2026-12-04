@@ -1,7 +1,7 @@
-//! The dev mode capture: the structure of a message, never its text.
+//! The dev mode capture: the structure of a message, and with the detail on, every byte, the text and the addresses.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, missing_docs)]
 
-use odd_agent::{Observation, Recorded, Recorder, describe_message};
+use odd_agent::{Observation, RawChunk, Recorded, Recorder, describe_message, describe_raw};
 use odd_decode::Direction;
 use odd_wire::Envelope;
 use odd_wire::testkit::field_packed;
@@ -17,6 +17,7 @@ fn observation(payload: Vec<u8>) -> Observation {
             payload,
         },
         at: datetime!(2026-11-27 10:15:30 UTC),
+        endpoints: None,
     }
 }
 
@@ -90,4 +91,43 @@ fn the_recorder_details_every_type() {
     let text = std::fs::read_to_string(recorder.path()).unwrap();
     assert!(text.lines().all(|line| line.contains("4d657461")), "{text}");
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn the_detail_keeps_the_whole_payload_and_the_text_of_every_field_without_a_limit() {
+    let long = "Bonjour ".repeat(40);
+    let payload = field_bytes(4, long.as_bytes());
+    let line: Value = serde_json::from_str(&describe_message(&observation(payload.clone()), true).unwrap()).unwrap();
+    let hex: String = payload.iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(line["hex"], hex.as_str());
+    assert_eq!(line["fields"][0]["text"], long.as_str());
+    assert_eq!(line["fields"][0]["hex"].as_str().unwrap().len(), long.len() * 2);
+}
+
+#[test]
+fn a_line_names_the_addresses_of_the_connection_when_they_are_known() {
+    let mut seen = observation(field_varint(1, 1));
+    seen.endpoints = Some(("192.168.1.20:51234".parse().unwrap(), "34.12.8.9:5555".parse().unwrap()));
+    let line = parsed(&seen);
+    assert_eq!(line["client"], "192.168.1.20:51234");
+    assert_eq!(line["server"], "34.12.8.9:5555");
+    assert!(parsed(&observation(field_varint(1, 1))).get("client").is_none());
+}
+
+#[test]
+fn the_raw_bytes_of_a_connection_are_written_with_their_hex_and_their_text() {
+    let chunk = RawChunk {
+        direction: Direction::ToServer,
+        bytes: b"hello chat".to_vec(),
+        endpoints: Some(("10.0.0.2:40000".parse().unwrap(), "10.0.0.9:5555".parse().unwrap())),
+        at: datetime!(2026-11-27 10:15:30 UTC),
+    };
+    let line: Value = serde_json::from_str(&describe_raw(&chunk).unwrap()).unwrap();
+    assert_eq!(
+        (line["kind"].as_str(), line["direction"].as_str()),
+        (Some("stream"), Some("client_to_server"))
+    );
+    assert_eq!(line["hex"], "68656c6c6f2063686174");
+    assert_eq!(line["text"], "hello chat");
+    assert_eq!(line["client"], "10.0.0.2:40000");
 }

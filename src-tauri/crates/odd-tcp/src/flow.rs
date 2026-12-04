@@ -28,6 +28,13 @@ impl FlowKey {
     }
 }
 
+impl FlowKey {
+    /// The client and the server addresses. Only the dev capture of a developer who asked for it writes them down.
+    pub fn endpoints(&self) -> (SocketAddr, SocketAddr) {
+        (self.client, self.server)
+    }
+}
+
 impl fmt::Debug for FlowKey {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("FlowKey(..)")

@@ -10,7 +10,8 @@ use odd_sync::{Sender, SenderConfig, SyncClient, SyncError, SyncSnapshot, SyncSt
 use time::OffsetDateTime;
 use tokio::runtime::Handle;
 
-use crate::discovery::{Recorded, Recorder};
+use crate::discovery::{Observation, Recorded, Recorder};
+use crate::dump::RawChunk;
 use crate::events::{EventContext, build_event, is_shared};
 use crate::ids::new_event_id;
 use crate::log::{LogSink, from_notice, notice, problem, unsent};
@@ -134,6 +135,18 @@ fn start_sender(
     )))
 }
 
+/// Writes the raw bytes, then the messages; the reason it stopped when a line could not be written or the file is full.
+fn write_all(recorder: &mut Recorder, raw: &[RawChunk], seen: &[Observation]) -> Option<String> {
+    let outcome = |written: std::io::Result<Recorded>| match written {
+        Ok(Recorded::Written) => None,
+        Ok(Recorded::Full) => Some("Le fichier de capture a atteint sa taille limite".to_owned()),
+        Err(error) => Some(error.to_string()),
+    };
+    raw.iter()
+        .find_map(|chunk| outcome(recorder.record_raw(chunk)))
+        .or_else(|| seen.iter().find_map(|each| outcome(recorder.record(each))))
+}
+
 struct Reader {
     source: Box<dyn FrameSource>,
     pipeline: Pipeline,
@@ -187,17 +200,14 @@ impl Reader {
         }
     }
 
-    /// Writes the messages the pipeline saw into the capture file; the first failure stops the capture.
+    /// Writes the raw bytes and the messages the pipeline saw into the capture file; the first failure stops the capture.
     fn record_seen(&mut self) {
+        let raw = self.pipeline.take_raw();
         let seen = self.pipeline.take_observed();
         let Some(recorder) = self.recorder.as_mut() else {
             return;
         };
-        let stopped = seen.iter().find_map(|each| match recorder.record(each) {
-            Ok(Recorded::Written) => None,
-            Ok(Recorded::Full) => Some("Le fichier de capture a atteint sa taille limite".to_owned()),
-            Err(error) => Some(error.to_string()),
-        });
+        let stopped = write_all(recorder, &raw, &seen);
         if let Some(reason) = stopped {
             (self.sink)(problem("La capture de développement s'est arrêtée", &reason));
             self.recorder = None;

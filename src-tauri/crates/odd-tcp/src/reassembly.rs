@@ -56,6 +56,14 @@ impl Reassembler {
         Self::default()
     }
 
+    /// The addresses of a connection that is still followed (for the dev capture only).
+    pub fn endpoints(&self, flow: FlowId) -> Option<(std::net::SocketAddr, std::net::SocketAddr)> {
+        self.flows
+            .iter()
+            .find(|(_, each)| each.id == flow)
+            .map(|(key, _)| key.endpoints())
+    }
+
     /// Takes one captured segment and returns what is now ready.
     pub fn push(&mut self, segment: TcpSegment) -> Vec<StreamEvent> {
         let mut events = Vec::new();
