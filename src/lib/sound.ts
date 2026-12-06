@@ -14,14 +14,19 @@ export function canPlay(now: number, last: number): boolean {
   return now - last >= MIN_GAP_MS;
 }
 
-/** Plays two quick notes. Does nothing when the browser has no audio or refuses it. */
-export function playPercepteurSound(now: number = Date.now()): void {
+/**
+ * Plays two quick notes. Does nothing when the browser has no audio or refuses it.
+ * The notes are scheduled once the audio has resumed: a suspended context has a frozen clock, and notes planned
+ * on it would be in the past when it wakes up, so they would start and stop at once without a sound.
+ */
+export async function playPercepteurSound(now: number = Date.now()): Promise<void> {
   if (!canPlay(now, lastPlayedAt)) return;
   lastPlayedAt = now;
   try {
     context ??= new AudioContext();
-    void context.resume();
-    NOTES_HZ.forEach((frequency, index) => playNote(context as AudioContext, frequency, index * NOTE_SECONDS));
+    const audio = context;
+    await audio.resume();
+    NOTES_HZ.forEach((frequency, index) => playNote(audio, frequency, index * NOTE_SECONDS));
   } catch {
     // No audio device: the sound is only a convenience.
   }

@@ -7,7 +7,7 @@ export function usePercepteurSound(): void {
   useEffect(
     () =>
       backend.onLog((entry) => {
-        if (entry.alert) playPercepteurSound();
+        if (entry.alert) void playPercepteurSound();
       }),
     [],
   );

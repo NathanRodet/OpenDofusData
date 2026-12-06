@@ -182,7 +182,7 @@ export function SettingsPage({ saved, status, scrollRef, onSaved, onRefreshStatu
             </div>
           </div>
           <div className="row">
-            <button type="button" className="btn ghost" onClick={() => playPercepteurSound()}>
+            <button type="button" className="btn ghost" onClick={() => void playPercepteurSound()}>
               Écouter le son
             </button>
           </div>
