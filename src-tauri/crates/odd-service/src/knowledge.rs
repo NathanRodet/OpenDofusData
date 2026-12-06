@@ -83,5 +83,6 @@ pub fn to_entry(id: u64, line: &LogLine) -> LogEntry {
         summary: line.summary.clone(),
         payload: line.payload.clone().unwrap_or(Value::Null),
         payload_note: line.note.clone(),
+        alert: line.alert,
     }
 }

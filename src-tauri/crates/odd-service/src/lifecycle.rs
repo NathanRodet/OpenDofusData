@@ -60,6 +60,7 @@ impl Inner {
             client_version: self.config.app_version.clone(),
             capture_dir: settings.dev_capture.then(|| self.capture_dir()),
             share_percepteurs: settings.share_percepteurs,
+            alert_on_percepteur: settings.sound_on_percepteur,
         };
         let weak: Weak<Inner> = Arc::downgrade(self);
         let sink: LogSink = Arc::new(move |line| {

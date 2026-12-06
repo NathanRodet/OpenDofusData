@@ -12,9 +12,9 @@ use tokio::runtime::Handle;
 
 use crate::discovery::{Observation, Recorded, Recorder};
 use crate::dump::RawChunk;
-use crate::events::{EventContext, build_event, is_shared};
+use crate::events::{EventContext, build_event, is_percepteur_seen, is_shared};
 use crate::ids::new_event_id;
-use crate::log::{LogSink, from_notice, notice, problem, unsent};
+use crate::log::{LogSink, from_notice, notice, percepteur_alert, problem, unsent};
 use crate::pipeline::Pipeline;
 
 /// What the agent needs from the player's settings.
@@ -32,6 +32,8 @@ pub struct AgentConfig {
     pub capture_dir: Option<PathBuf>,
     /// Whether the tax collectors window (with the pseudo of the owners) may be sent.
     pub share_percepteurs: bool,
+    /// Whether the interface is told, at once and whatever is shared, when the player enters a map with a tax collector.
+    pub alert_on_percepteur: bool,
 }
 
 /// A running agent.
@@ -187,6 +189,9 @@ impl Reader {
             game_server: &self.config.game_server,
             client_version: &self.config.client_version,
         };
+        if self.config.alert_on_percepteur && decoded.payloads.iter().any(is_percepteur_seen) {
+            (self.sink)(percepteur_alert());
+        }
         for payload in decoded
             .payloads
             .into_iter()

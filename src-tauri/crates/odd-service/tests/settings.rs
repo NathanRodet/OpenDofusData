@@ -18,6 +18,7 @@ fn player() -> Settings {
         launch_at_startup: true,
         dev_capture: true,
         share_percepteurs: false,
+        sound_on_percepteur: true,
     }
 }
 
@@ -60,6 +61,7 @@ fn the_file_uses_the_names_of_the_interface_and_leaves_no_temporary_file() {
         "launchAtStartup",
         "devCapture",
         "sharePercepteurs",
+        "soundOnPercepteur",
     ] {
         assert!(text.contains(name), "{name} in {text}");
     }

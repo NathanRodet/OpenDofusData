@@ -143,6 +143,7 @@ fn player(url: &str, key: &str) -> Settings {
         launch_at_startup: false,
         dev_capture: false,
         share_percepteurs: true,
+        sound_on_percepteur: false,
     }
 }
 

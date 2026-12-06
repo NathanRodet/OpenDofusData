@@ -19,6 +19,7 @@ export const SECTIONS: Record<Page, readonly Section[]> = {
     { id: "jeu", title: "Serveur de jeu" },
     { id: "cle", title: "Clé d'API" },
     { id: "donnees", title: "Données envoyées" },
+    { id: "sons", title: "Sons" },
     { id: "journal", title: "Journal" },
     { id: "demarrage", title: "Démarrage" },
     { id: "dev", title: "Dev Mode - Capture" },

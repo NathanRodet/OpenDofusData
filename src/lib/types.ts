@@ -13,6 +13,8 @@ export interface Settings {
   devCapture: boolean;
   /** Send the tax collectors window (alliance, value, place and owner pseudo). On until the player refuses. */
   sharePercepteurs: boolean;
+  /** Play a sound on this PC when the player enters a map where a tax collector stands. Off until turned on. */
+  soundOnPercepteur: boolean;
 }
 
 export type NpcapState = "ok" | "missing";
@@ -60,6 +62,8 @@ export interface LogEntry {
   payload: unknown;
   /** What the payload is, shown above it (sent, received, waiting...). */
   payloadNote: string;
+  /** True for a signal only (play the percepteur sound): never listed in the logs. */
+  alert?: boolean;
 }
 
 export interface ConnectionTest {

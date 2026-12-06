@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Rail, SubNav, TabBar } from "./components/Navigation";
 import { StatusPill } from "./components/StatusPill";
 import { useLogs } from "./hooks/useLogs";
+import { usePercepteurSound } from "./hooks/usePercepteurSound";
 import { usePolling } from "./hooks/usePolling";
 import { useScrollSpy } from "./hooks/useScrollSpy";
 import { backend } from "./lib/backend";
@@ -25,6 +26,7 @@ export default function App() {
   const [status, refreshStatus] = usePolling(backend.getStatus, STATUS_PERIOD_MS);
   const [sync] = usePolling(backend.getSync, SYNC_PERIOD_MS);
   const logs = useLogs(saved?.logsEnabled ?? false);
+  usePercepteurSound();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const spy = useScrollSpy(scrollRef, SECTION_IDS[page], `${page}-${saved?.logsEnabled}-${sync === null}`);
 

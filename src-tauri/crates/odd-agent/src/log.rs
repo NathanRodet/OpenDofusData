@@ -48,6 +48,17 @@ pub struct LogLine {
     pub item_id: Option<i64>,
     /// The type of items the line is about (a whole category of the auction house), when there is one.
     pub item_type_id: Option<i64>,
+    /// Whether the line is only a signal for the interface (a sound to play), not something to list in the logs.
+    pub alert: bool,
+}
+
+/// The signal that the player entered a map where a tax collector stands.
+pub fn percepteur_alert() -> LogLine {
+    LogLine {
+        alert: true,
+        category: Some(LogCategory::Percepteurs),
+        ..notice("Percepteur croisé", "")
+    }
 }
 
 /// A line about something that is not game data (a failure of the capture or of the sending).
@@ -61,6 +72,7 @@ pub fn problem(summary: &str, note: &str) -> LogLine {
         note: note.to_owned(),
         item_id: None,
         item_type_id: None,
+        alert: false,
     }
 }
 
@@ -124,5 +136,6 @@ fn about(event: &Event, status: LogStatus, note: String) -> LogLine {
         note,
         item_id: item_id(&event.payload),
         item_type_id: item_type_id(&event.payload),
+        alert: false,
     }
 }

@@ -1,10 +1,12 @@
 //! Making the objects to send out of what was decoded, and describing them for the logs.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, missing_docs)]
 
-use odd_agent::{EventContext, LogCategory, build_event, describe, is_shared};
+use odd_agent::{
+    EventContext, LogCategory, build_event, describe, is_percepteur_seen, is_shared, notice, percepteur_alert, problem,
+};
 use odd_core::{
-    Brisage, BrisageItem, HdvCategory, HdvLots, HdvStats, Listing, Lot, Offer, Payload, Percepteurs, Period, Periods,
-    Points, SCHEMA_VERSION,
+    Brisage, BrisageItem, HdvCategory, HdvLots, HdvStats, Listing, Lot, Offer, Payload, PercepteurSeen, Percepteurs,
+    Period, Periods, Points, SCHEMA_VERSION,
 };
 use time::macros::datetime;
 
@@ -168,6 +170,34 @@ fn the_player_can_refuse_the_tax_collectors_and_nothing_else() {
     assert!(is_shared(&empty_window(), true));
     assert!(!is_shared(&empty_window(), false));
     assert!(is_shared(&breaking(0.5), false), "the other objects are not concerned");
+}
+
+#[test]
+fn only_a_sighting_on_a_map_raises_the_percepteur_alert() {
+    let seen = Payload::PercepteurSeen(PercepteurSeen {
+        map_id: 1,
+        sub_area_id: 2,
+        cell: 3,
+        direction: None,
+        alliance: String::new(),
+        tag: String::new(),
+        name_ids: vec![],
+        emblem: vec![],
+    });
+    assert!(is_percepteur_seen(&seen));
+    assert!(
+        !is_percepteur_seen(&empty_window()),
+        "the window of the best collectors is not a crossing"
+    );
+    assert!(!is_percepteur_seen(&breaking(0.5)));
+}
+
+#[test]
+fn the_percepteur_alert_is_a_signal_and_never_an_ordinary_line() {
+    let alert = percepteur_alert();
+    assert!(alert.alert && alert.payload.is_none());
+    assert!(!problem("x", "y").alert && !notice("x", "y").alert);
+    assert!(!alert.summary.contains(['\u{2013}', '\u{2014}', '\u{00B7}']));
 }
 
 #[test]

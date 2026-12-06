@@ -175,6 +175,8 @@ pub struct LogEntry {
     pub payload: Value,
     /// What happened to the object.
     pub payload_note: String,
+    /// True for a signal only (play the percepteur sound): the interface does not list it.
+    pub alert: bool,
 }
 
 /// The answer of the connection test.

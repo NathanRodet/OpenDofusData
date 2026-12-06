@@ -17,6 +17,7 @@ export function useLogs(enabled: boolean): { visible: LogEntry[]; all: () => Log
   useEffect(() => {
     if (!enabled) return undefined;
     return backend.onLog((entry) => {
+      if (entry.alert) return;
       memory.current.push(entry);
       if (memory.current.length > MEMORY_LOGS) memory.current.shift();
       setVisible(memory.current.slice(-VISIBLE_LOGS).reverse());

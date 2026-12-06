@@ -7,6 +7,7 @@ import { KeyField } from "../components/KeyField";
 import { Switch } from "../components/Switch";
 import { UpdateBox } from "../components/UpdateBox";
 import { backend } from "../lib/backend";
+import { playPercepteurSound } from "../lib/sound";
 import { changedCount, DEFAULT_SETTINGS, validateSettings } from "../lib/settings";
 import { GAME_SERVERS, KEY_PAGE_URL, NPCAP_URL } from "../lib/servers";
 import type { AppStatus, ConnectionTest, Settings } from "../lib/types";
@@ -167,6 +168,23 @@ export function SettingsPage({ saved, status, scrollRef, onSaved, onRefreshStatu
                 Fenêtre des percepteurs (alliance, valeur, sous-zone, coordonnées, pseudo du joueur qui l'a posé), et percepteurs croisés sur une carte (alliance, case, fiche avec pods et valeur).
               </p>
             </div>
+          </div>
+        </Group>
+
+        <Group id="sons" title="Sons" hint="Se joue sur ce PC seulement. Désactivé par défaut.">
+          <div className="switch">
+            <Switch checked={draft.soundOnPercepteur} label="Jouer un son quand je croise un percepteur" onChange={(soundOnPercepteur) => change({ soundOnPercepteur })} />
+            <div>
+              <b>{draft.soundOnPercepteur ? "Son activé" : "Son désactivé"}</b>
+              <p className="help flush">
+                Un court signal est joué à chaque entrée sur une carte où se trouve un percepteur, que les données des percepteurs soient envoyées ou non.
+              </p>
+            </div>
+          </div>
+          <div className="row">
+            <button type="button" className="btn ghost" onClick={() => playPercepteurSound()}>
+              Écouter le son
+            </button>
           </div>
         </Group>
 

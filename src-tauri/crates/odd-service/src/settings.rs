@@ -32,6 +32,8 @@ pub struct Settings {
     pub dev_capture: bool,
     /// Whether the tax collectors window (alliance, value, place and owner pseudo) is sent. On by default.
     pub share_percepteurs: bool,
+    /// Whether a sound plays on this PC when the player enters a map where a tax collector stands. Off until the player turns it on.
+    pub sound_on_percepteur: bool,
 }
 
 impl Default for Settings {
@@ -44,6 +46,7 @@ impl Default for Settings {
             launch_at_startup: false,
             dev_capture: false,
             share_percepteurs: true,
+            sound_on_percepteur: false,
         }
     }
 }

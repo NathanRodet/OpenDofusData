@@ -53,6 +53,11 @@ pub fn is_shared(payload: &Payload, share_percepteurs: bool) -> bool {
         )
 }
 
+/// Whether a payload says the player entered a map where a tax collector stands.
+pub fn is_percepteur_seen(payload: &Payload) -> bool {
+    matches!(payload, Payload::PercepteurSeen(_))
+}
+
 /// The item a payload is about; a whole category has none.
 pub fn item_id(payload: &Payload) -> Option<i64> {
     match payload {
